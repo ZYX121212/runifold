@@ -6,6 +6,8 @@ breaking changes require a minor-version increment.
 
 ## [Unreleased]
 
+## [0.10.10] - 2026-12-08
+
 ### Security
 
 - Update the Rust and Python dependency graphs for SQLite, JSON parsing and URL
@@ -17,6 +19,9 @@ breaking changes require a minor-version increment.
 - Provision real PostgreSQL test containers with the maintained Docker client,
   removing the stopped-maintenance archive dependency from the test graph.
 - Run both strict dependency audits on a schedule independently of release timing.
+- Renew the exact Bedrock transitive maintenance exception for pin-utils 0.1.0
+  through 2027-01-07 00:00 UTC, exclusively. Remove the retired archive exception.
+  Vulnerabilities and all other warnings still fail the audit.
 
 ## [0.10.9] - 2026-11-05
 
