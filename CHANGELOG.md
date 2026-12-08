@@ -6,6 +6,18 @@ breaking changes require a minor-version increment.
 
 ## [Unreleased]
 
+### Security
+
+- Update the Rust and Python dependency graphs for SQLite, JSON parsing and URL
+  handling. Update the workspace QUIC dependencies and replace the withdrawn
+  pin-projection dependency release.
+- Raise the minimum supported Rust version to 1.89 to use the official patched
+  SQLite dependency. Upgrades that rely on system SQLite need SQLite 3.54.0 or
+  later for the upstream SQLite security fix.
+- Provision real PostgreSQL test containers with the maintained Docker client,
+  removing the stopped-maintenance archive dependency from the test graph.
+- Run both strict dependency audits on a schedule independently of release timing.
+
 ## [0.10.9] - 2026-11-05
 
 ### Fixed

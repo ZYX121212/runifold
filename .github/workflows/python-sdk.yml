@@ -91,8 +91,8 @@ jobs:
           python scripts/audit-dependencies.py --file bindings/python/Cargo.lock
       - name: Rust minimum version
         run: |
-          rustup toolchain install 1.88.0 --profile minimal
-          CARGO_TARGET_DIR=target/python-sdk-msrv cargo +1.88.0 check --manifest-path bindings/python/Cargo.toml --locked
+          rustup toolchain install 1.89.0 --profile minimal
+          CARGO_TARGET_DIR=target/python-sdk-msrv cargo +1.89.0 check --manifest-path bindings/python/Cargo.toml --locked
 
       - name: Preserve verified source distribution
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

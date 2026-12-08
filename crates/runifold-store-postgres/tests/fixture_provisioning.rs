@@ -1,24 +1,15 @@
 //! Real pre-start port-conflict recovery without replaying database tests.
 mod support;
 
+use bollard::{Docker, errors::Error as DockerError};
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
 };
 use support::{MAX_START_ATTEMPTS, PostgresTestContext};
-use testcontainers::{
-    TestcontainersError,
-    bollard::errors::Error as DockerError,
-    core::{
-        client::docker_client_instance,
-        error::{ClientError, WaitContainerError},
-    },
-};
 
 async fn assert_removed(instance: uuid::Uuid, attempt: usize) {
-    let docker = docker_client_instance()
-        .await
-        .expect("configured fixture Docker client");
+    let docker = Docker::connect_with_defaults().expect("configured fixture Docker client");
     let error = docker
         .inspect_container(&support::provisioning_name(instance, attempt), None)
         .await
@@ -38,35 +29,20 @@ fn only_explicit_pre_start_port_conflicts_are_retryable() {
         "ports are not available: listen tcp: bind: address already in use",
         "Bind failed: port is already allocated",
     ] {
-        let error = TestcontainersError::Client(ClientError::StartContainer(
-            DockerError::DockerResponseServerError {
-                status_code: 500,
-                message: message.into(),
-            },
-        ));
+        let error = DockerError::DockerResponseServerError {
+            status_code: 500,
+            message: message.into(),
+        };
         assert!(support::is_start_port_conflict(&error));
     }
-    for error in [
-        TestcontainersError::Client(ClientError::StartContainer(
-            DockerError::DockerResponseServerError {
-                status_code: 500,
-                message: "daemon disconnected; outcome unknown".into(),
-            },
-        )),
-        TestcontainersError::Client(ClientError::CreateContainer(
-            DockerError::DockerResponseServerError {
-                status_code: 500,
-                message: "port is already allocated".into(),
-            },
-        )),
-        TestcontainersError::Client(ClientError::StartContainer(
-            DockerError::DockerResponseServerError {
-                status_code: 403,
-                message: "port is already allocated".into(),
-            },
-        )),
-        TestcontainersError::WaitContainer(WaitContainerError::StartupTimeout),
+    for (status_code, message) in [
+        (500, "daemon disconnected; outcome unknown"),
+        (403, "port is already allocated"),
     ] {
+        let error = DockerError::DockerResponseServerError {
+            status_code,
+            message: message.into(),
+        };
         assert!(!support::is_start_port_conflict(&error));
     }
 }
