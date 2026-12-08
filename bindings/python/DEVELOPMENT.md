@@ -31,7 +31,7 @@ alone does not identify an extension binary or its dependency/configuration stat
 Never replace an already published version with a different artifact.
 
 Python requires 3.10 or later and Pydantic 2.12 or later. Source builds require
-Rust 1.88 or later, a C compiler and native platform tooling; SQLite is bundled.
+Rust 1.89 or later, a C compiler and native platform tooling; SQLite is bundled.
 The extension uses CPython's stable ABI from 3.10. Linux, macOS and Windows wheels
 are separate builds; a local macOS validation does not qualify other platforms.
 Free-threaded Python and alternative Python implementations are not qualified.

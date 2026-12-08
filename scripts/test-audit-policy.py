@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SPEC = importlib.util.spec_from_file_location("audit_policy", ROOT / "scripts/audit-dependencies.py")
 POLICY = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(POLICY)
-TODAY = datetime.date(2026, 11, 5)
+TODAY = datetime.date(2026, 12, 8)
 
 
 def report():
@@ -68,6 +68,7 @@ class AuditPolicyTest(unittest.TestCase):
             ("notice", "RUSTSEC-2026-0441", "pin-utils", "0.1.0"),
             ("yanked", "RUSTSEC-2026-0441", "pin-utils", "0.1.0"),
             ("unmaintained", "RUSTSEC-2099-9999", "pin-utils", "0.1.0"),
+            ("unmaintained", "RUSTSEC-2026-0440", "astral-tokio-tar", "0.6.4"),
             ("unmaintained", "RUSTSEC-2026-0441", "another-crate", "0.1.0"),
             ("unmaintained", "RUSTSEC-2026-0441", "pin-utils", "0.1.1"),
         ]:
@@ -90,7 +91,7 @@ class AuditPolicyTest(unittest.TestCase):
             POLICY.validate_report(data, self.allowed, 1)
 
     def test_expiry_is_exclusive_and_cannot_be_extended_beyond_thirty_days(self):
-        for date in [datetime.date(2026, 11, 4), datetime.date(2026, 12, 5)]:
+        for date in [datetime.date(2026, 12, 7), datetime.date(2027, 1, 7)]:
             with self.assertRaises(ValueError):
                 POLICY.exceptions(self.config, date)
         bad = copy.deepcopy(self.config)

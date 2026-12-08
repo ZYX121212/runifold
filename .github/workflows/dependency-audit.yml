@@ -1,0 +1,30 @@
+name: Scheduled dependency audit
+
+on:
+  schedule:
+    - cron: "21 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        lockfile: [Cargo.lock, bindings/python/Cargo.lock]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: ~/.cargo/bin/cargo-audit
+          key: scheduled-audit-${{ runner.os }}-0.22.2
+      - name: Install the pinned audit tool
+        run: command -v cargo-audit >/dev/null || cargo install cargo-audit --version 0.22.2 --locked
+      - name: Audit the locked dependency graph
+        env:
+          LOCKFILE: ${{ matrix.lockfile }}
+        run: python3 scripts/audit-dependencies.py --file "$LOCKFILE"

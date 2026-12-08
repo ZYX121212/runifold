@@ -6,6 +6,23 @@ breaking changes require a minor-version increment.
 
 ## [Unreleased]
 
+## [0.10.10] - 2026-12-08
+
+### Security
+
+- Update the Rust and Python dependency graphs for SQLite, JSON parsing and URL
+  handling. Update the workspace QUIC dependencies and replace the withdrawn
+  pin-projection dependency release.
+- Raise the minimum supported Rust version to 1.89 to use the official patched
+  SQLite dependency. Upgrades that rely on system SQLite need SQLite 3.54.0 or
+  later for the upstream SQLite security fix.
+- Provision real PostgreSQL test containers with the maintained Docker client,
+  removing the stopped-maintenance archive dependency from the test graph.
+- Run both strict dependency audits on a schedule independently of release timing.
+- Renew the exact Bedrock transitive maintenance exception for pin-utils 0.1.0
+  through 2027-01-07 00:00 UTC, exclusively. Remove the retired archive exception.
+  Vulnerabilities and all other warnings still fail the audit.
+
 ## [0.10.9] - 2026-11-05
 
 ### Fixed

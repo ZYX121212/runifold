@@ -10,7 +10,6 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parent.parent
 AUTHORIZED = {
-    "RUSTSEC-2026-0440": ("astral-tokio-tar", "0.6.4"),
     "RUSTSEC-2026-0441": ("pin-utils", "0.1.0"),
 }
 
@@ -86,7 +85,8 @@ def main():
         print(f"Dependency audit rejected: {error}", file=sys.stderr)
         return 1
     print(json.dumps({"result": "passed", "maintenance_exceptions": sorted(set(accepted)),
-                      "vulnerability_exceptions": [], "expiry_utc": "2026-12-05"}))
+                      "vulnerability_exceptions": [],
+                      "expiry_utc": min((entry["expires"] for entry in allowed.values()), default=None)}))
     return 0
 
 

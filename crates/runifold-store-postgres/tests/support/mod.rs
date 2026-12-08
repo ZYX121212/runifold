@@ -3,16 +3,20 @@
 
 use std::{env, net::TcpListener, time::Duration};
 
-use testcontainers::{
-    ContainerAsync, GenericImage, ImageExt, TestcontainersError,
-    bollard::{errors::Error as DockerError, query_parameters::RemoveContainerOptionsBuilder},
-    core::{IntoContainerPort, WaitFor, client::docker_client_instance, error::ClientError},
-    runners::AsyncRunner,
+use bollard::{
+    Docker,
+    errors::Error as DockerError,
+    models::{ContainerCreateBody, HostConfig, PortBinding},
+    query_parameters::{
+        CreateContainerOptionsBuilder, CreateImageOptionsBuilder, RemoveContainerOptionsBuilder,
+    },
 };
+use futures_util::TryStreamExt;
 use tokio::time::{Instant, sleep, timeout};
 use tokio_postgres::NoTls;
 
-const POSTGRES_PORT: u16 = 5432;
+const POSTGRES_IMAGE: &str = "pgvector/pgvector:pg16";
+const POSTGRES_PORT: &str = "5432/tcp";
 const POSTGRES_PASSWORD: &str = "runifold";
 const POSTGRES_DATABASE: &str = "runifold";
 const READY_TIMEOUT: Duration = Duration::from_secs(30);
@@ -22,7 +26,7 @@ pub const MAX_START_ATTEMPTS: usize = 4;
 /// Live database endpoint backed by an explicit URL or a disposable container.
 pub struct PostgresTestContext {
     connection_url: String,
-    container: Option<ContainerAsync<GenericImage>>,
+    container: Option<OwnedContainer>,
 }
 
 impl PostgresTestContext {
@@ -70,26 +74,16 @@ impl PostgresTestContext {
         instance: uuid::Uuid,
         mut select_port: impl FnMut() -> u16,
     ) -> Self {
-        let docker = docker_client_instance()
-            .await
+        let docker = Docker::connect_with_defaults()
             .expect("the configured test Docker client must be available");
+        ensure_image(&docker).await;
         for attempt in 0..MAX_START_ATTEMPTS {
             let host_port = select_port();
             let name = provisioning_name(instance, attempt);
-            let started = GenericImage::new("pgvector/pgvector", "pg16")
-                .with_exposed_port(POSTGRES_PORT.tcp())
-                .with_wait_for(WaitFor::message_on_stderr(
-                    "database system is ready to accept connections",
-                ))
-                .with_mapped_port(host_port, POSTGRES_PORT.tcp())
-                .with_container_name(name.clone())
-                .with_env_var("POSTGRES_PASSWORD", POSTGRES_PASSWORD)
-                .with_env_var("POSTGRES_DB", POSTGRES_DATABASE)
-                .start()
-                .await;
-            match started {
-                Ok(container) => {
-                    let connection_url = container_connection_url(&container, host_port).await;
+            let container = OwnedContainer::create(&docker, &name, host_port).await;
+            match docker.start_container(&container.id, None).await {
+                Ok(()) => {
+                    let connection_url = container_connection_url(host_port);
                     wait_until_ready(&connection_url).await;
                     return Self {
                         connection_url,
@@ -97,35 +91,9 @@ impl PostgresTestContext {
                     };
                 }
                 Err(error) => {
-                    // The runner creates the container before Docker starts it;
-                    // a rejected start otherwise leaves an unowned Created object.
-                    let removed = timeout(
-                        Duration::from_secs(5),
-                        docker.remove_container(
-                            &name,
-                            Some(
-                                RemoveContainerOptionsBuilder::new()
-                                    .force(true)
-                                    .v(true)
-                                    .build(),
-                            ),
-                        ),
-                    )
-                    .await
-                    .expect("owned-container cleanup must finish within five seconds");
-                    assert!(
-                        removed.is_ok()
-                            || matches!(
-                                removed,
-                                Err(DockerError::DockerResponseServerError {
-                                    status_code: 404,
-                                    ..
-                                })
-                            ),
-                        "failed database provisioning must clean up its own container: {removed:?}"
-                    );
-                    // Only an explicit pre-start bind rejection can be repeated.
-                    // Readiness, transport, SQL and test assertions are never retried.
+                    container.remove().await;
+                    // Only a concrete bind rejection in Docker's start response
+                    // permits retry. Creation and SQL readiness failures fail once.
                     assert!(
                         is_start_port_conflict(&error) && attempt + 1 < MAX_START_ATTEMPTS,
                         "Docker database provisioning failed on attempt {}: {error}",
@@ -149,8 +117,10 @@ impl PostgresTestContext {
     /// Panics for an externally supplied database or when Docker cannot stop
     /// the owned container.
     pub async fn stop(&self) {
-        self.owned_container()
-            .stop()
+        let container = self.owned_container();
+        container
+            .docker
+            .stop_container(&container.id, None)
             .await
             .expect("fault injection must stop the test database");
     }
@@ -162,8 +132,10 @@ impl PostgresTestContext {
     /// Panics for an externally supplied database, when Docker cannot restart
     /// the container, or when `PostgreSQL` does not become ready.
     pub async fn restart(&self) -> String {
-        self.owned_container()
-            .start()
+        let container = self.owned_container();
+        container
+            .docker
+            .start_container(&container.id, None)
             .await
             .expect("fault recovery must restart the test database");
         // An explicit host binding survives restart; establish readiness by a
@@ -173,7 +145,7 @@ impl PostgresTestContext {
         connection_url
     }
 
-    fn owned_container(&self) -> &ContainerAsync<GenericImage> {
+    fn owned_container(&self) -> &OwnedContainer {
         self.container
             .as_ref()
             .expect("fault injection requires a disposable test container")
@@ -185,13 +157,119 @@ pub fn provisioning_name(instance: uuid::Uuid, attempt: usize) -> String {
     format!("runifold-postgres-{instance}-{attempt}")
 }
 
-/// Recognizes only Docker's explicit pre-start port-binding rejection.
-pub fn is_start_port_conflict(error: &TestcontainersError) -> bool {
+/// Recognizes only explicit bind rejections in a Docker start response.
+pub fn is_start_port_conflict(error: &DockerError) -> bool {
     matches!(error,
-        TestcontainersError::Client(ClientError::StartContainer(
-            DockerError::DockerResponseServerError { status_code: 500, message }
-        )) if (message.contains("ports are not available") && message.contains("bind: address already in use"))
+        DockerError::DockerResponseServerError { status_code: 500, message }
+        if (message.contains("ports are not available") && message.contains("bind: address already in use"))
             || message.contains("port is already allocated"))
+}
+
+async fn ensure_image(docker: &Docker) {
+    if matches!(
+        docker.inspect_image(POSTGRES_IMAGE).await,
+        Err(DockerError::DockerResponseServerError {
+            status_code: 404,
+            ..
+        })
+    ) {
+        let options = CreateImageOptionsBuilder::new()
+            .from_image(POSTGRES_IMAGE)
+            .build();
+        docker
+            .create_image(Some(options), None, None)
+            .try_for_each(|_| async { Ok(()) })
+            .await
+            .expect("pgvector image must be available");
+    }
+}
+
+struct OwnedContainer {
+    docker: Docker,
+    id: String,
+}
+
+impl OwnedContainer {
+    async fn create(docker: &Docker, name: &str, port: u16) -> Self {
+        let options = CreateContainerOptionsBuilder::new().name(name).build();
+        let binding = PortBinding {
+            host_ip: Some("0.0.0.0".to_owned()),
+            host_port: Some(port.to_string()),
+        };
+        let config = ContainerCreateBody {
+            image: Some(POSTGRES_IMAGE.to_owned()),
+            env: Some(vec![
+                format!("POSTGRES_PASSWORD={POSTGRES_PASSWORD}"),
+                format!("POSTGRES_DB={POSTGRES_DATABASE}"),
+            ]),
+            exposed_ports: Some(vec![POSTGRES_PORT.to_owned()]),
+            host_config: Some(HostConfig {
+                port_bindings: Some([(POSTGRES_PORT.to_owned(), Some(vec![binding]))].into()),
+                ..HostConfig::default()
+            }),
+            ..ContainerCreateBody::default()
+        };
+        let response = docker
+            .create_container(Some(options), config)
+            .await
+            .expect("Docker must create the disposable PostgreSQL container");
+        Self {
+            docker: docker.clone(),
+            id: response.id,
+        }
+    }
+
+    async fn remove(mut self) {
+        let id = std::mem::take(&mut self.id);
+        remove_container(&self.docker, &id).await;
+    }
+}
+
+impl Drop for OwnedContainer {
+    fn drop(&mut self) {
+        if self.id.is_empty() {
+            return;
+        }
+        let id = std::mem::take(&mut self.id);
+        let docker = self.docker.clone();
+        // A test's Tokio runtime can shut down immediately after its fixture.
+        // Complete owned-container cleanup independently of that runtime.
+        let cleaned = std::thread::spawn(move || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("container cleanup runtime")
+                .block_on(remove_container(&docker, &id));
+        })
+        .join();
+        if !std::thread::panicking() {
+            cleaned.expect("disposable database cleanup");
+        }
+    }
+}
+
+async fn remove_container(docker: &Docker, id: &str) {
+    let options = RemoveContainerOptionsBuilder::new()
+        .force(true)
+        .v(true)
+        .build();
+    let removed = timeout(
+        Duration::from_secs(5),
+        docker.remove_container(id, Some(options)),
+    )
+    .await
+    .expect("owned-container cleanup must finish within five seconds");
+    assert!(
+        removed.is_ok()
+            || matches!(
+                removed,
+                Err(DockerError::DockerResponseServerError {
+                    status_code: 404,
+                    ..
+                })
+            ),
+        "owned-container cleanup failed: {removed:?}"
+    );
 }
 
 /// Selects an available port outside default outbound ephemeral ranges.
@@ -244,16 +322,17 @@ async fn wait_until_ready(connection_url: &str) {
     }
 }
 
-async fn container_connection_url(container: &ContainerAsync<GenericImage>, port: u16) -> String {
-    let host = container
-        .get_host()
-        .await
-        .expect("test database host must be discoverable")
-        .to_string();
-    let host = if host == "localhost" {
-        "127.0.0.1"
-    } else {
-        host.as_str()
-    };
+fn container_connection_url(port: u16) -> String {
+    let host_override = env::var("TESTCONTAINERS_HOST_OVERRIDE").ok();
+    let docker_host = env::var("DOCKER_HOST").ok();
+    let host_from_url = docker_host
+        .as_deref()
+        .and_then(|value| url::Url::parse(value).ok())
+        .and_then(|url| url.host_str().map(str::to_owned));
+    let host = host_override
+        .as_deref()
+        .or(host_from_url.as_deref())
+        .filter(|host| *host != "localhost")
+        .unwrap_or("127.0.0.1");
     format!("postgres://postgres:{POSTGRES_PASSWORD}@{host}:{port}/{POSTGRES_DATABASE}")
 }

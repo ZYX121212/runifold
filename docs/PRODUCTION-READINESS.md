@@ -116,7 +116,7 @@ old external owner is still active: `NotExecuted` now explicitly requires
 proof that no previous attempt can still commit.
 
 The kernel contract also executes in Node on `wasm32-unknown-unknown` with the
-declared Rust 1.88 toolchain and pinned `wasm-bindgen-test-runner` 0.2.126. Both
+declared Rust 1.89 toolchain and pinned `wasm-bindgen-test-runner` 0.2.126. Both
 edge tests, including child descriptor integrity, passed locally. The real
 PostgreSQL store suite passed against disposable containers, including restart,
 concurrent lease takeover, tenant limits and durable checkpoint/Effect state.
@@ -135,7 +135,7 @@ The frozen candidate passed `cargo test --workspace --all-features --locked`:
 live Ark, live OpenAI, and one macro documentation example). Workspace Clippy
 with all targets/features and warnings denied, workspace rustdoc with warnings
 denied, formatting, AI knowledge checks and all ten AI-system tests also passed.
-Two additional kernel edge tests passed under Rust 1.88 in Node.
+Two additional kernel edge tests passed under Rust 1.89 in Node.
 
 `target/reliability-evidence/production-readiness-local.json` records the source
 fingerprint, dirty origin, compiler/runtime identities, counts and log hashes.
@@ -173,7 +173,7 @@ replace cached pass evidence with failure; a dedicated regression verifies this.
 
 Local validation passed: 919 default/all-target tests and 938 all-feature tests
 (four explicitly ignored in the all-feature run), workspace Clippy and rustdoc
-with warnings denied, full-workspace/all-target/all-feature Rust 1.88 checks,
+with warnings denied, full-workspace/all-target/all-feature Rust 1.89 checks,
 formatting, AI knowledge and AI-system checks, and the upgrade gate regression.
 The configured `Workflow upgrade compatibility` CI job runs the same gate and
 uploads its result; no hosted CI execution is asserted here. Evidence is in

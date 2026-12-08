@@ -6,7 +6,7 @@ artifacts, then publishing immutable versions to crates.io.
 
 ## Compatibility policy
 
-- Rust 1.88 is the minimum supported Rust version (MSRV).
+- Rust 1.89 is the minimum supported Rust version (MSRV).
 - All public crates use Semantic Versioning.
 - Before 1.0, a breaking public API change requires a minor release.
 - After 1.0, a breaking public API change requires a major release.
@@ -146,15 +146,14 @@ Run `python3 scripts/test-audit-policy.py` and
 CI, tagged releases and the independent Python lockfile use the same gate;
 license, source and vulnerability checks remain enforced by `cargo deny`.
 Its secondary unmaintained lint is delegated to the preceding canonical gate
-(`--allow unmaintained`), which permits only the two exact reviewed notices.
+(`--allow unmaintained`), which permits only the exact reviewed notice.
 Neither tool receives an ignored advisory ID.
 
-Maintainer approval on 2026-11-05 permits only RUSTSEC-2026-0440 for
-astral-tokio-tar 0.6.4 (database-test provisioning) and RUSTSEC-2026-0441 for
-pin-utils 0.1.0 (the Rust-1.88-compatible Smithy dependency). The policy is in
-`advisory-exceptions.toml` and expires at 2026-12-05 00:00 UTC. Expired or
-premature exceptions fail even when no current finding uses them; remove or
-explicitly re-review the policy rather than silently renewing it.
+Maintainer approval on 2026-12-08 permits only RUSTSEC-2026-0441 for
+pin-utils 0.1.0, a transitive optional Bedrock dependency. The policy is in
+`advisory-exceptions.toml` and expires at 2027-01-07 00:00 UTC. Expired or
+premature exceptions fail even when no current finding uses them. The
+scheduled dependency audit checks both release lockfiles daily.
 
 The gate requests the complete unignored audit JSON with all warnings enabled.
 It never passes `--ignore`: any vulnerability remains fatal, including a
