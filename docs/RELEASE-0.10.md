@@ -175,6 +175,13 @@ or explicitly inspect the reason.
 ## 0.10.9 publication and maintenance policy
 
 0.10.9 includes the HTTP diagnostics fix from the unpublished 0.10.8 tag.
-Rust 1.89 remains supported. Two exact-version unmaintained notices have
+0.10.9 supports Rust 1.88. Two exact-version unmaintained notices had
 maintainer-approved exceptions through 2026-12-05 00:00 UTC; no vulnerability
 or other warning is excepted. See RELEASING.md for the executable audit gate.
+
+## 0.10.10 security upgrade
+
+Use Rust 1.89 or later and refresh the application's lockfile. The Rust
+`sqlite-bundled` feature and Python wheels build against patched SQLite.
+If the application links system SQLite, upgrade the runtime library to
+SQLite 3.54.0 or later, or use a distribution build with the upstream fix.
