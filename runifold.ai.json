@@ -2188,7 +2188,7 @@
       "crates/runifold/tests/typed_tool_macro.rs": "0aca38188cc6693a3364dbc36ba5f90b691eb52df47c6da57eb7b6a37c14c6be",
       "docs/CHARTER.md": "5f0b183fb0346eb60db4ed7231d86dbcf0e6c814751023c21ec2075ff41e22e3",
       "docs/PROVIDERS.md": "d505b0522fc9f0fd2eb5c2ae8993540e21bc9ff636807666863dee3771101864",
-      "docs/RELEASING.md": "f9f3ed6410f7f89fb3572cb3ac6faf49583e4fcc9a8bc18280f041ad3f569d8e",
+      "docs/RELEASING.md": "f67f11445f037a0af3083c5df07e2688a0d05f3dfbb232b1cf3e21d49ea2c333",
       "docs/ai/catalog.json": "4ca246f1d48a09400083f5e5fc9489bbe7fb310120039b7e384a5c45f0894242",
       "docs/rfcs/0013-agent-callable-effects.md": "ee1dd43df9d5859e93a5b5f93dd01f6634b5e5e4dcbb07c16d887f4a5d89ef17",
       "docs/rfcs/0016-typed-function-tools.md": "5de77af96529a348709b4e271fedc10d3280bd53723a8a48e7ed9250fa6f2599",
@@ -2211,6 +2211,6 @@
       "scripts/ai-knowledge.py": "947f19584fff22ca2e44d6896be1508572b565f1e81e5f236baec56407f97903",
       "scripts/semver-check.sh": "60a692547704ed88371a85e5325c51ccb08fefa3d10a04cd98ec41d0d2a9c400"
     },
-    "digest": "d4f9461ab56f2e62002ddecfb58c14fd5d751e77ab557853239065777740f73f"
+    "digest": "ed3f4b12277afbecaaac0f402ea64cce63424a76311ad7b7a17510c7a1e5a436"
   }
 }
