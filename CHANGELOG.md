@@ -6,7 +6,13 @@ breaking changes require a minor-version increment.
 
 ## [Unreleased]
 
-## [0.10.10] - 2026-12-08
+## [0.10.11] - 2026-12-09
+
+- Update Serde, serde_core and serde_derive to 1.0.230 across the Rust, Python and benchmark workspaces.
+
+## [0.10.10] - tagged, not published
+
+- The signed tag is retained. Its release verification encountered withdrawn Serde 1.0.229 packages. The security changes below are carried forward in 0.10.11.
 
 ### Security
 
